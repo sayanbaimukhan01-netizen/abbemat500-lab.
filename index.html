@@ -115,4 +115,148 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:24px 16px 40p
 </section>
 </div></div></main>
 <footer>Лаборатория контроля качества · Abbemat 500<br>Черновая версия веб-страницы для проверки содержания</footer>
+
+<!-- График ежемесячной проверки Abbemat 500 -->
+<section id="abbemat-schedule" style="max-width:1000px;margin:35px auto;padding:20px;background:#fff;border:1px solid #ddd;border-radius:12px;">
+  <h2>График ежемесячной проверки Abbemat 500</h2>
+  <p>Планирование и учёт дат проверок оборудования</p>
+
+  <form id="checkForm" style="display:flex;flex-wrap:wrap;gap:12px;margin:20px 0;">
+    <label style="flex:1;min-width:180px;">
+      Дата проверки
+      <input type="date" id="checkDate" required style="display:block;width:100%;padding:10px;margin-top:5px;">
+    </label>
+    <label style="flex:1;min-width:180px;">
+      ФИО ответственного
+      <input type="text" id="responsible" required placeholder="Введите ФИО" style="display:block;width:100%;padding:10px;margin-top:5px;">
+    </label>
+    <button type="submit" style="padding:12px 20px;background:#087c58;color:white;border:0;border-radius:7px;cursor:pointer;">
+      Добавить запись
+    </button>
+  </form>
+
+  <p id="scheduleMessage" aria-live="polite"></p>
+
+  <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;min-width:550px;">
+      <thead>
+        <tr style="background:#e8f1ed;">
+          <th style="padding:12px;border:1px solid #ddd;">№</th>
+          <th style="padding:12px;border:1px solid #ddd;">Дата проверки</th>
+          <th style="padding:12px;border:1px solid #ddd;">Ответственный</th>
+          <th style="padding:12px;border:1px solid #ddd;">Следующая проверка</th>
+          <th style="padding:12px;border:1px solid #ddd;">Действие</th>
+        </tr>
+      </thead>
+      <tbody id="checksTable">
+        <tr><td colspan="5" style="padding:15px;text-align:center;">Загрузка...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  const URL = "https://prfijdoolklgbwimroio.supabase.co";
+  const KEY = "sb_publishable_yGUGwBKQ0wymu2W_qSoyqQ_m0eYUW1m";
+  const db = window.supabase.createClient(URL, KEY);
+
+  const form = document.getElementById("checkForm");
+  const table = document.getElementById("checksTable");
+  const message = document.getElementById("scheduleMessage");
+
+  function cell(value) {
+    const td = document.createElement("td");
+    td.style.cssText = "padding:10px;border:1px solid #ddd;";
+    td.textContent = value || "—";
+    return td;
+  }
+
+  async function loadChecks() {
+    const { data, error } = await db
+      .from("abbemat500_checks")
+      .select("*")
+      .order("check_date", { ascending: false });
+
+    if (error) {
+      message.textContent = "Ошибка загрузки: " + error.message;
+      return;
+    }
+
+    table.replaceChildren();
+
+    if (!data.length) {
+      const tr = document.createElement("tr");
+      const td = cell("Записей пока нет");
+      td.colSpan = 5;
+      tr.appendChild(td);
+      table.appendChild(tr);
+      return;
+    }
+
+    data.forEach((item, index) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(cell(index + 1));
+      tr.appendChild(cell(item.check_date));
+      tr.appendChild(cell(item.responsible));
+      tr.appendChild(cell(item.next_check_date));
+
+      const td = document.createElement("td");
+      td.style.cssText = "padding:10px;border:1px solid #ddd;";
+
+      const edit = document.createElement("button");
+      edit.textContent = "Изменить";
+      edit.style.cssText = "padding:7px 10px;cursor:pointer;";
+      edit.onclick = async () => {
+        const date = prompt("Новая дата проверки:", item.check_date);
+        if (date === null) return;
+        const name = prompt("ФИО ответственного:", item.responsible);
+        if (name === null) return;
+        if (!date || !name.trim()) {
+          message.textContent = "Заполните дату и ФИО.";
+          return;
+        }
+
+        const { error } = await db
+          .from("abbemat500_checks")
+          .update({ check_date: date, responsible: name.trim() })
+          .eq("id", item.id);
+
+        message.textContent = error ? error.message : "Запись обновлена.";
+        loadChecks();
+      };
+
+      td.appendChild(edit);
+      tr.appendChild(td);
+      table.appendChild(tr);
+    });
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const date = document.getElementById("checkDate").value;
+    const name = document.getElementById("responsible").value.trim();
+
+    if (!date || !name) return;
+
+    const { error } = await db.from("abbemat500_checks").insert({
+      check_date: date,
+      responsible: name
+    });
+
+    if (error) {
+      message.textContent = "Ошибка сохранения: " + error.message;
+      return;
+    }
+
+    message.textContent = "Запись успешно добавлена.";
+    form.reset();
+    loadChecks();
+  });
+
+  loadChecks();
+})();
+</script>
 </body></html>
