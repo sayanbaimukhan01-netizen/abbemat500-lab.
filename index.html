@@ -227,7 +227,30 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:24px 16px 40p
         loadChecks();
       };
 
-      td.appendChild(edit);
+    td.appendChild(edit);
+
+const del = document.createElement("button");
+del.textContent = "Удалить";
+del.style.cssText = "padding:7px 10px;margin-left:6px;background:#dc3545;color:white;border:0;border-radius:5px;cursor:pointer;";
+
+del.onclick = async () => {
+  if (!confirm("Вы действительно хотите удалить эту запись?")) return;
+
+  const { error } = await db
+    .from("abbemat500_checks")
+    .delete()
+    .eq("id", item.id);
+
+  if (error) {
+    message.textContent = "Ошибка удаления: " + error.message;
+    return;
+  }
+
+  message.textContent = "Запись успешно удалена.";
+  loadChecks();
+};
+
+td.appendChild(del);
       tr.appendChild(td);
       table.appendChild(tr);
     });
